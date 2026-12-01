@@ -9,7 +9,7 @@ Once a day, at 09:30 New York time:
   - anything still open is closed at 15:00 New York
 Max one trade a day. Same rules as "Momentum 09:30 @ 0.75R" in gold_strategy_lab.py.
 
-Needs gold_ny_fade_bot.py in the same folder (reuses its capital.com login and data code).
+Self-contained: needs only the 'requests' package and the CAPITAL_* secrets.
 Usage:  python eurusd_momentum_bot.py                  (dry run)
         python eurusd_momentum_bot.py --place-orders   (real demo orders)
 """
@@ -20,8 +20,102 @@ import sys
 import time
 from datetime import datetime, timedelta, timezone
 
-os.environ.setdefault("GOLD_EPIC", os.getenv("PAIR_EPIC", "EURUSD"))
-import gold_ny_fade_bot as g   # noqa: E402
+import types
+import requests
+from zoneinfo import ZoneInfo
+
+EPIC = os.getenv("PAIR_EPIC", "EURUSD")
+BASE = os.getenv("CAPITAL_BASE_URL", "https://demo-api-capital.backend-capital.com")
+NY_TZ = ZoneInfo("America/New_York")
+
+
+def _hm(s):
+    h, m = s.split(":")
+    return int(h) * 60 + int(m)
+
+
+class _Capital:
+    """Minimal capital.com REST client (demo)."""
+
+    def __init__(self):
+        self.key = os.environ["CAPITAL_API_KEY"]
+        self.ident = os.environ["CAPITAL_IDENTIFIER"]
+        self.pw = os.environ["CAPITAL_PASSWORD"]
+        self.h = {}
+        self.login()
+
+    def login(self):
+        r = requests.post(BASE + "/api/v1/session",
+                          headers={"X-CAP-API-KEY": self.key, "Content-Type": "application/json"},
+                          json={"identifier": self.ident, "password": self.pw, "encryptedPassword": False},
+                          timeout=30)
+        if r.status_code != 200:
+            raise SystemExit(f"Login failed: {r.status_code} {r.text}")
+        self.h = {"X-CAP-API-KEY": self.key, "CST": r.headers["CST"],
+                  "X-SECURITY-TOKEN": r.headers["X-SECURITY-TOKEN"], "Content-Type": "application/json"}
+
+    def req(self, method, path, **kw):
+        r = requests.request(method, BASE + path, headers=self.h, timeout=30, **kw)
+        if r.status_code == 401:
+            self.login()
+            r = requests.request(method, BASE + path, headers=self.h, timeout=30, **kw)
+        return r
+
+    def bars(self, n=300):
+        r = self.req("GET", f"/api/v1/prices/{EPIC}", params={"resolution": "MINUTE_15", "max": n})
+        r.raise_for_status()
+        out = []
+        for p in r.json().get("prices", []):
+            t = datetime.fromisoformat(p["snapshotTimeUTC"]).replace(tzinfo=timezone.utc)
+            f = lambda k: (p[k]["bid"] + p[k]["ask"]) / 2
+            out.append(dict(t=t, o=f("openPrice"), h=f("highPrice"), l=f("lowPrice"), c=f("closePrice"),
+                            spread=p["closePrice"]["ask"] - p["closePrice"]["bid"]))
+        out.sort(key=lambda b: b["t"])
+        return out
+
+    def positions(self):
+        r = self.req("GET", "/api/v1/positions")
+        return r.json().get("positions", []) if r.status_code == 200 else []
+
+    def market(self):
+        r = self.req("GET", f"/api/v1/markets/{EPIC}")
+        r.raise_for_status()
+        return r.json()
+
+    def close_position(self, deal_id):
+        r = self.req("DELETE", f"/api/v1/positions/{deal_id}")
+        print(f"close {deal_id}: {r.status_code}")
+        return r.status_code == 200
+
+
+def _enrich(bars, period=14):
+    prev_c, atr = None, None
+    trs = []
+    for b in bars:
+        tr = b["h"] - b["l"] if prev_c is None else max(b["h"] - b["l"], abs(b["h"] - prev_c), abs(b["l"] - prev_c))
+        trs.append(tr)
+        if atr is None and len(trs) >= period:
+            atr = sum(trs[-period:]) / period
+        elif atr is not None:
+            atr = (atr * (period - 1) + tr) / period
+        b["atr"] = atr if atr is not None else tr
+        local = b["t"].astimezone(NY_TZ)
+        b["ny_min"] = local.hour * 60 + local.minute
+        b["day"] = local.date()
+        prev_c = b["c"]
+
+
+def _plan_trade(sig, entry, atr):
+    sgn = 1 if sig["side"] == "BUY" else -1
+    stop = sig["stop"]
+    risk = (entry - stop) * sgn
+    if risk <= 0 or risk > 2.5 * atr:      # price already ran through the stop or too far from the signal
+        return None
+    tp = entry + sgn * sig["tp_r"] * risk
+    return dict(stop=stop, tp=tp, risk=risk, reward=abs(tp - entry))
+
+
+g = types.SimpleNamespace(Capital=_Capital, NY=NY_TZ, hm=_hm, EPIC=EPIC, enrich=_enrich, plan_trade=_plan_trade)
 
 STATE_FILE = os.getenv("MOMO_STATE_FILE", "eurusd_momentum_state.json")
 RISK_USD = float(os.getenv("RISK_USD", "1.0"))
