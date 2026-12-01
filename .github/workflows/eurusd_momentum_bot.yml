@@ -1,0 +1,44 @@
+name: EURUSD Momentum 0930 Bot
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: eurusd-momentum-bot
+  cancel-in-progress: false
+
+jobs:
+  run-bot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      CAPITAL_API_KEY: ${{ secrets.CAPITAL_API_KEY }}
+      CAPITAL_IDENTIFIER: ${{ secrets.CAPITAL_IDENTIFIER }}
+      CAPITAL_PASSWORD: ${{ secrets.CAPITAL_PASSWORD }}
+      PAIR_EPIC: EURUSD
+      RISK_USD: "1.0"       # $ lost when the stop is hit
+      MAX_UNITS: "5000"
+      TP_R: "0.75"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q requests
+      - name: Run bot (real orders on the DEMO account)
+        run: python eurusd_momentum_bot.py --place-orders
+      - name: Persist state
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add eurusd_momentum_state.json || true
+          if git diff --cached --quiet; then echo "No state change"; exit 0; fi
+          git commit -m "momentum state [skip ci]"
+          for i in 1 2 3 4 5; do
+            git pull --rebase origin main && git push origin HEAD:main && exit 0
+            sleep 3
+          done
+          exit 1
