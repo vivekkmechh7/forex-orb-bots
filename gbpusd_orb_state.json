@@ -1,8 +1,4 @@
 {
-  "buy_deal": "00000000-77ec-c7b3-0493-56500055311e",
-  "date": "2026-12-01",
-  "range_high": 1.307845,
-  "range_low": 1.307045,
-  "sell_deal": "00000000-77ec-c7bf-0493-56500055311e",
-  "status": "in_trade"
+  "date": "2026-12-02",
+  "status": "new"
 }
