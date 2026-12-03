@@ -1,8 +1,8 @@
 {
-  "buy_deal": "00000000-77f9-b131-0493-56500055311e",
-  "date": "2026-12-02",
-  "range_high": 1.302025,
-  "range_low": 1.301425,
-  "sell_deal": "00000000-77f9-b13f-0493-56500055311e",
-  "status": "done"
+  "buy_deal": "00000000-786e-ee7b-0493-5c3e0055311e",
+  "date": "2026-12-03",
+  "range_high": 1.297605,
+  "range_low": 1.296655,
+  "sell_deal": "00000000-786e-ee83-0493-5c3e0055311e",
+  "status": "orders_placed"
 }
