@@ -1,4 +1,8 @@
 {
+  "buy_deal": "00000000-79b9-675a-0493-56500055311e",
   "date": "2026-12-08",
-  "status": "new"
+  "range_high": 1.086805,
+  "range_low": 1.085565,
+  "sell_deal": "00000000-79b9-6779-0493-56500055311e",
+  "status": "orders_placed"
 }
