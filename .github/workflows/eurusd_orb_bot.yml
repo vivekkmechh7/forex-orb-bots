@@ -38,7 +38,17 @@ jobs:
           SESSION_OPEN: "08:00"
           ORDER_WINDOW_MINUTES: "60"
           CLOSE_AFTER_HOURS: "6"
-        run: python forex_orb_bot.py --once --place-orders
+        run: |
+          for i in 1 2 3 4; do
+            python forex_orb_bot.py --once --place-orders 2>&1 | tee run.log && exit 0
+            if grep -q "Login failed: 429" run.log; then
+              echo "Rate limited (429) - retrying in $((i*20))s (attempt $i of 4)"
+              sleep $((i*20))
+            else
+              exit 1
+            fi
+          done
+          exit 1
 
       - name: Persist bot state
         if: always()
