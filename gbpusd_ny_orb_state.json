@@ -1,5 +1,8 @@
 {
-  "date": "2026-12-14",
-  "reason": "breakout already happened",
-  "status": "skipped"
+  "buy_deal": "00000000-7aff-dff4-0493-56500055311e",
+  "date": "2026-12-15",
+  "range_high": 1.283525,
+  "range_low": 1.282435,
+  "sell_deal": "00000000-7aff-dfff-0493-56500055311e",
+  "status": "orders_placed"
 }
