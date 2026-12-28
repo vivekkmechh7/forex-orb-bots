@@ -1,4 +1,5 @@
 {
-  "date": "2026-12-25",
-  "status": "missed"
+  "date": "2026-12-28",
+  "reason": "breakout already happened",
+  "status": "skipped"
 }
