@@ -1,4 +1,8 @@
 {
-  "date": "2026-12-25",
-  "status": "missed"
+  "buy_deal": "00000000-7d65-abe4-0493-56500055311e",
+  "date": "2026-12-28",
+  "range_high": 1.068165,
+  "range_low": 1.067455,
+  "sell_deal": "00000000-7d65-abfb-0493-56500055311e",
+  "status": "orders_placed"
 }
